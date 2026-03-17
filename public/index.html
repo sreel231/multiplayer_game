@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Multiplayer Typing Race</title>
+    <script src="/socket.io/socket.io.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: Arial, Helvetica, sans-serif;
+        }
+
+        body {
+            background: linear-gradient(135deg, #0f172a, #111827, #1e293b);
+            color: #f8fafc;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 1100px;
+            background: rgba(15, 23, 42, 0.9);
+            border: 1px solid rgba(148, 163, 184, 0.15);
+            border-radius: 20px;
+            padding: 24px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+            backdrop-filter: blur(8px);
+        }
+
+        h1 {
+            text-align: center;
+            font-size: 2rem;
+            margin-bottom: 8px;
+            color: #38bdf8;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #cbd5e1;
+            margin-bottom: 24px;
+            font-size: 0.95rem;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .join-screen {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            max-width: 420px;
+            margin: 0 auto;
+        }
+
+        .join-screen input {
+            padding: 14px 16px;
+            border-radius: 12px;
+            border: 1px solid #334155;
+            outline: none;
+            font-size: 1rem;
+            background: #0f172a;
+            color: #f8fafc;
+        }
+
+        .join-screen input:focus {
+            border-color: #38bdf8;
+            box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.15);
+        }
+
+        button {
+            padding: 12px 18px;
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            font-size: 1rem;
+            font-weight: bold;
+            transition: 0.25s ease;
+        }
+
+        .btn-primary {
+            background: linear-gradient(90deg, #06b6d4, #3b82f6);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-1px);
+            opacity: 0.95;
+        }
+
+        .btn-secondary {
+            background: #1e293b;
+            color: #f8fafc;
+            border: 1px solid #334155;
+        }
+
+        .btn-secondary:hover {
+            background: #334155;
+        }
+
+        .top-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-bottom: 18px;
+        }
+
+        .status-pill {
+            padding: 10px 14px;
+            background: #0b1220;
+            border: 1px solid #334155;
+            border-radius: 999px;
+            color: #cbd5e1;
+            font-size: 0.9rem;
+        }
+
+        .content-grid {
+            display: grid;
+            grid-template-columns: 1.2fr 0.8fr;
+            gap: 20px;
+        }
+
+        .panel {
+            background: rgba(15, 23, 42, 0.95);
+            border: 1px solid #243244;
+            border-radius: 16px;
+            padding: 18px;
+        }
+
+        .panel h2 {
+            font-size: 1.15rem;
+            margin-bottom: 14px;
+            color: #7dd3fc;
+        }
+
+        .players-list {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        .player-card {
+            background: #0b1220;
+            border: 1px solid #243244;
+            border-radius: 14px;
+            padding: 14px;
+        }
+
+        .player-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+
+        .player-name {
+            font-weight: bold;
+            color: #f8fafc;
+        }
+
+        .ready-badge {
+            font-size: 0.8rem;
+            padding: 6px 10px;
+            border-radius: 999px;
+            background: #1e293b;
+            color: #cbd5e1;
+        }
+
+        .ready-yes {
+            background: rgba(34, 197, 94, 0.18);
+            color: #86efac;
+            border: 1px solid rgba(34, 197, 94, 0.35);
+        }
+
+        .progress-track {
+            width: 100%;
+            height: 14px;
+            background: #1e293b;
+            border-radius: 999px;
+            overflow: hidden;
+            border: 1px solid #334155;
+        }
+
+        .progress-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #22c55e, #06b6d4);
+            border-radius: 999px;
+            transition: width 0.15s linear;
+        }
+
+        .meta-row {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 8px;
+            font-size: 0.9rem;
+            color: #cbd5e1;
+        }
+
+        .paragraph-box {
+            background: #0b1220;
+            border: 1px solid #243244;
+            border-radius: 14px;
+            padding: 16px;
+            min-height: 140px;
+            line-height: 1.8;
+            font-size: 1.05rem;
+            color: #e2e8f0;
+            margin-bottom: 16px;
+            word-wrap: break-word;
+        }
+
+        .char.correct {
+            color: #4ade80;
+        }
+
+        .char.incorrect {
+            color: #f87171;
+            text-decoration: underline;
+        }
+
+        .char.current {
+            background: rgba(56, 189, 248, 0.25);
+            border-radius: 3px;
+        }
+
+        textarea {
+            width: 100%;
+            min-height: 120px;
+            resize: none;
+            border-radius: 14px;
+            border: 1px solid #334155;
+            background: #020617;
+            color: white;
+            padding: 14px;
+            outline: none;
+            font-size: 1rem;
+            line-height: 1.6;
+        }
+
+        textarea:focus {
+            border-color: #38bdf8;
+            box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.14);
+        }
+
+        .game-stats {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin: 14px 0;
+        }
+
+        .stat-box {
+            flex: 1;
+            min-width: 120px;
+            background: #0b1220;
+            border: 1px solid #243244;
+            border-radius: 14px;
+            padding: 14px;
+            text-align: center;
+        }
+
+        .stat-box .label {
+            color: #94a3b8;
+            font-size: 0.9rem;
+            margin-bottom: 4px;
+        }
+
+        .stat-box .value {
+            color: #f8fafc;
+            font-size: 1.25rem;
+            font-weight: bold;
+        }
+
+        .center-box {
+            text-align: center;
+            padding: 20px;
+            border-radius: 14px;
+            background: #0b1220;
+            border: 1px solid #243244;
+            margin-bottom: 16px;
+        }
+
+        .countdown {
+            font-size: 3rem;
+            font-weight: bold;
+            color: #38bdf8;
+            margin-bottom: 8px;
+        }
+
+        .winner-banner {
+            margin-top: 16px;
+            padding: 14px;
+            border-radius: 14px;
+            background: rgba(34, 197, 94, 0.14);
+            border: 1px solid rgba(34, 197, 94, 0.35);
+            color: #bbf7d0;
+            text-align: center;
+            font-weight: bold;
+        }
+
+        .info-text {
+            color: #cbd5e1;
+            font-size: 0.95rem;
+            margin-top: 8px;
+        }
+
+        @media (max-width: 900px) {
+            .content-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (max-width: 600px) {
+            .container {
+                padding: 16px;
+            }
+
+            h1 {
+                font-size: 1.6rem;
+            }
+
+            .countdown {
+                font-size: 2.3rem;
+            }
+
+            .paragraph-box {
+                font-size: 0.98rem;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <h1>⚡ Multiplayer Typing Race</h1>
+        <p class="subtitle">Real-time client-server typing game using Node.js, Express and Socket.IO</p>
+
+        <!-- Join Screen -->
+        <div id="joinScreen" class="join-screen">
+            <input type="text" id="usernameInput" placeholder="Enter your username" maxlength="20" />
+            <button class="btn-primary" id="joinBtn">Join Lobby</button>
+        </div>
+
+        <!-- Main Game Screen -->
+        <div id="gameScreen" class="hidden">
+            <div class="top-bar">
+                <div class="status-pill" id="phaseText">Phase: Lobby</div>
+                <div class="status-pill" id="playerCountText">Players: 0</div>
+            </div>
+
+            <div class="content-grid">
+                <!-- Left: Game area -->
+                <div class="panel">
+                    <h2>Race Arena</h2>
+
+                    <div id="countdownBox" class="center-box hidden">
+                        <div class="countdown" id="countdownText">3</div>
+                        <div class="info-text">Get ready to type...</div>
+                    </div>
+
+                    <div class="paragraph-box" id="paragraphDisplay">
+                        Waiting for players to join...
+                    </div>
+
+                    <div class="game-stats">
+                        <div class="stat-box">
+                            <div class="label">WPM</div>
+                            <div class="value" id="wpmValue">0</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="label">Progress</div>
+                            <div class="value" id="myProgressValue">0%</div>
+                        </div>
+                    </div>
+
+                    <textarea id="typingInput" placeholder="Typing area will unlock when the race starts..."
+                        disabled></textarea>
+
+                    <div style="display:flex; gap:12px; flex-wrap:wrap; margin-top:16px;">
+                        <button id="readyBtn" class="btn-primary">Ready</button>
+                        <button id="playAgainBtn" class="btn-secondary hidden">Play Again</button>
+                    </div>
+
+                    <div id="winnerBanner" class="winner-banner hidden"></div>
+                </div>
+
+                <!-- Right: Lobby / players -->
+                <div class="panel">
+                    <h2>Players</h2>
+                    <div id="playersList" class="players-list"></div>
+                    <div class="info-text" style="margin-top:14px;">
+                        Minimum 2 players are required. The game starts only when all players are ready.
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const socket = io();
+
+        const joinScreen = document.getElementById("joinScreen");
+        const gameScreen = document.getElementById("gameScreen");
+        const usernameInput = document.getElementById("usernameInput");
+        const joinBtn = document.getElementById("joinBtn");
+        const readyBtn = document.getElementById("readyBtn");
+        const playAgainBtn = document.getElementById("playAgainBtn");
+        const phaseText = document.getElementById("phaseText");
+        const playerCountText = document.getElementById("playerCountText");
+        const playersList = document.getElementById("playersList");
+        const paragraphDisplay = document.getElementById("paragraphDisplay");
+        const typingInput = document.getElementById("typingInput");
+        const countdownBox = document.getElementById("countdownBox");
+        const countdownText = document.getElementById("countdownText");
+        const wpmValue = document.getElementById("wpmValue");
+        const myProgressValue = document.getElementById("myProgressValue");
+        const winnerBanner = document.getElementById("winnerBanner");
+
+        let myId = null;
+        let currentParagraph = "";
+        let raceStartedAt = null;
+        let currentPhase = "lobby";
+
+        function escapeHtml(text) {
+            const div = document.createElement("div");
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function calculateWPM(text, startTime) {
+            if (!startTime) return 0;
+            const elapsedMinutes = (Date.now() - startTime) / 60000;
+            if (elapsedMinutes <= 0) return 0;
+            return Math.round((text.trim().length / 5) / elapsedMinutes);
+        }
+
+        function renderParagraph(paragraph, typedText = "") {
+            let html = "";
+
+            for (let i = 0; i < paragraph.length; i++) {
+                const expectedChar = paragraph[i];
+                const typedChar = typedText[i];
+
+                let className = "char";
+
+                if (typedChar == null) {
+                    if (i === typedText.length) className += " current";
+                } else if (typedChar === expectedChar) {
+                    className += " correct";
+                } else {
+                    className += " incorrect";
+                }
+
+                html += `<span class="${className}">${escapeHtml(expectedChar)}</span>`;
+            }
+
+            paragraphDisplay.innerHTML = html;
+        }
+
+        function updatePhaseUI(phase) {
+            currentPhase = phase;
+            const pretty =
+                phase.charAt(0).toUpperCase() + phase.slice(1);
+            phaseText.textContent = `Phase: ${pretty}`;
+
+            if (phase === "lobby") {
+                countdownBox.classList.add("hidden");
+                typingInput.disabled = true;
+                typingInput.placeholder = "Typing area will unlock when the race starts...";
+            } else if (phase === "countdown") {
+                countdownBox.classList.remove("hidden");
+                typingInput.disabled = true;
+            } else if (phase === "racing") {
+                countdownBox.classList.add("hidden");
+                typingInput.disabled = false;
+                typingInput.focus();
+            } else if (phase === "finished") {
+                typingInput.disabled = true;
+                countdownBox.classList.add("hidden");
+                playAgainBtn.classList.remove("hidden");
+            }
+        }
+
+        function renderPlayers(players) {
+            playerCountText.textContent = `Players: ${players.length}`;
+
+            playersList.innerHTML = "";
+
+            players.forEach((player) => {
+                const card = document.createElement("div");
+                card.className = "player-card";
+
+                const isMe = player.id === myId;
+
+                card.innerHTML = `
+          <div class="player-row">
+            <div class="player-name">
+              ${escapeHtml(player.username)} ${isMe ? "(You)" : ""}
+            </div>
+            <div class="ready-badge ${player.ready ? "ready-yes" : ""}">
+              ${player.ready ? "Ready" : "Not Ready"}
+            </div>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" style="width:${player.progress || 0}%"></div>
+          </div>
+          <div class="meta-row">
+            <span>${player.progress || 0}%</span>
+            <span>${player.wpm || 0} WPM</span>
+          </div>
+        `;
+
+                playersList.appendChild(card);
+            });
+        }
+
+        joinBtn.addEventListener("click", () => {
+            const username = usernameInput.value.trim();
+            if (!username) {
+                alert("Please enter a username.");
+                return;
+            }
+            socket.emit("join", username);
+        });
+
+        usernameInput.addEventListener("keydown", (e) => {
+            if (e.key === "Enter") {
+                joinBtn.click();
+            }
+        });
+
+        readyBtn.addEventListener("click", () => {
+            socket.emit("player_ready");
+            readyBtn.disabled = true;
+            readyBtn.textContent = "Waiting...";
+        });
+
+        playAgainBtn.addEventListener("click", () => {
+            socket.emit("restart");
+        });
+
+        typingInput.addEventListener("input", () => {
+            if (currentPhase !== "racing") return;
+
+            const typedText = typingInput.value;
+            renderParagraph(currentParagraph, typedText);
+
+            const wpm = calculateWPM(typedText, raceStartedAt);
+            wpmValue.textContent = wpm;
+
+            let correctCount = 0;
+            for (let i = 0; i < typedText.length && i < currentParagraph.length; i++) {
+                if (typedText[i] === currentParagraph[i]) {
+                    correctCount++;
+                } else {
+                    break;
+                }
+            }
+
+            const progressPercent = Math.floor((correctCount / currentParagraph.length) * 100);
+            myProgressValue.textContent = `${Math.max(0, Math.min(100, progressPercent))}%`;
+
+            socket.emit("progress", {
+                typedText,
+                wpm
+            });
+        });
+
+        socket.on("joined_successfully", (data) => {
+            myId = data.yourId;
+
+            joinScreen.classList.add("hidden");
+            gameScreen.classList.remove("hidden");
+
+            if (data.paragraph) {
+                currentParagraph = data.paragraph;
+                renderParagraph(currentParagraph, typingInput.value);
+            }
+        });
+
+        socket.on("update_players", (data) => {
+            renderPlayers(data.players);
+            updatePhaseUI(data.phase);
+
+            readyBtn.disabled = data.phase !== "lobby";
+            readyBtn.textContent = data.phase === "lobby" ? "Ready" : "Ready";
+
+            if (data.phase === "lobby") {
+                playAgainBtn.classList.add("hidden");
+                winnerBanner.classList.add("hidden");
+                typingInput.value = "";
+                currentParagraph = "";
+                paragraphDisplay.textContent = "Waiting for players to join...";
+                wpmValue.textContent = "0";
+                myProgressValue.textContent = "0%";
+                readyBtn.disabled = false;
+            }
+
+            if (data.paragraph) {
+                currentParagraph = data.paragraph;
+            }
+
+            if (data.winner) {
+                winnerBanner.classList.remove("hidden");
+                winnerBanner.textContent = `🏆 Winner: ${data.winner.username}`;
+            } else {
+                winnerBanner.classList.add("hidden");
+            }
+        });
+
+        socket.on("countdown", (data) => {
+            currentParagraph = data.paragraph;
+            renderParagraph(currentParagraph, "");
+            updatePhaseUI("countdown");
+            countdownText.textContent = data.value;
+            paragraphDisplay.innerHTML = `<strong>Paragraph locked. Race starts in ${data.value}...</strong>`;
+            typingInput.value = "";
+            wpmValue.textContent = "0";
+            myProgressValue.textContent = "0%";
+            winnerBanner.classList.add("hidden");
+            playAgainBtn.classList.add("hidden");
+        });
+
+        socket.on("start_game", (data) => {
+            currentParagraph = data.paragraph;
+            raceStartedAt = data.startedAt;
+            typingInput.value = "";
+            renderParagraph(currentParagraph, "");
+            updatePhaseUI("racing");
+            typingInput.focus();
+        });
+
+        socket.on("player_finished", (data) => {
+            updatePhaseUI("finished");
+            winnerBanner.classList.remove("hidden");
+            winnerBanner.textContent = `🏁 ${data.winner.username} wins the race!`;
+            playAgainBtn.classList.remove("hidden");
+        });
+    </script>
+</body>
+
+</html>
