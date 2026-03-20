@@ -6,9 +6,12 @@ const path = require("path");
 
 const app = express();
 const server = http.createServer(app);
-const io = new Server(server);
-
-const PORT = process.env.PORT || 3000;
+const io = new Server(server, {
+    cors: {
+        origin: "*"
+    }
+});
+const PORT = process.env.PORT || 4000;
 
 app.use(express.static(path.join(__dirname, "public")));
 
@@ -29,11 +32,11 @@ app.use(express.static(path.join(__dirname, "public")));
 
 // Random paragraphs used for the typing race
 const paragraphs = [
-    "Computer networks allow multiple devices to communicate and share resources efficiently across local and global environments.",
-    "Socket communication enables real time exchange of information between clients and servers without repeated HTTP requests.",
-    "In a client server model the server manages shared state while connected clients receive synchronized updates instantly.",
-    "Typing games are a fun way to demonstrate live networking concepts such as broadcasting events and maintaining consistency.",
-    "WebSocket connections remain open so that data can flow instantly in both directions between browser and server."
+    "hello world",
+    "network game",
+    "typing race",
+    "socket server",
+    "fast typing"
 ];
 
 // Global in-memory game state
@@ -315,6 +318,6 @@ io.on("connection", (socket) => {
     });
 });
 
-server.listen(PORT, () => {
+server.listen(PORT, "0.0.0.0", () => {
     console.log(`Server running on port ${PORT}`);
 });
